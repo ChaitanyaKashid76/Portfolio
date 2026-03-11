@@ -15,23 +15,16 @@ async function startServer() {
 
   // API Route for Contact Form
   app.post("/api/contact", async (req, res) => {
+    console.log("--- New Contact Request ---");
     const { name, email, message } = req.body;
+    console.log(`From: ${name} (${email})`);
 
     if (!name || !email || !message) {
+      console.log("Error: Missing required fields");
       return res.status(400).json({ error: "Missing required fields" });
     }
 
     try {
-      // Note: User needs to provide SMTP credentials in .env
-      // For now, we'll log it and attempt to send if credentials exist
-      const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-          user: process.env.EMAIL_USER,
-          pass: process.env.EMAIL_PASS,
-        },
-      });
-
       const mailOptions = {
         from: email,
         to: "chaitanyarkashid@gmail.com",
@@ -39,10 +32,23 @@ async function startServer() {
         text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
       };
 
+      console.log("Checking SMTP credentials...");
       if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+        console.log(`Using SMTP: ${process.env.EMAIL_USER}`);
+        const transporter = nodemailer.createTransport({
+          service: "gmail",
+          auth: {
+            user: process.env.EMAIL_USER,
+            pass: process.env.EMAIL_PASS,
+          },
+        });
+        
+        console.log("Attempting to send email...");
         await transporter.sendMail(mailOptions);
+        console.log("Email sent successfully!");
         res.status(200).json({ success: true, message: "Email sent successfully!" });
       } else {
+        console.warn("Warning: EMAIL_USER or EMAIL_PASS missing in .env");
         console.log("Email would be sent to chaitanyarkashid@gmail.com with:", mailOptions);
         res.status(200).json({ 
           success: true, 
@@ -52,7 +58,7 @@ async function startServer() {
       }
     } catch (error) {
       console.error("Error sending email:", error);
-      res.status(500).json({ error: "Failed to send message" });
+      res.status(500).json({ error: "Failed to send message", details: error instanceof Error ? error.message : String(error) });
     }
   });
 

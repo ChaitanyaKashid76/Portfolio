@@ -64,13 +64,29 @@ export default function App() {
         body: JSON.stringify(formState),
       });
 
-      const data = await response.json();
+      const contentType = response.headers.get('content-type');
+      const text = await response.text();
+      
+      if (!text) {
+        throw new Error(`Server returned an empty response (Status: ${response.status})`);
+      }
+
+      let data;
+      if (contentType && contentType.includes('application/json')) {
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error('Server returned invalid JSON: ' + text.substring(0, 100));
+        }
+      } else {
+        throw new Error('Server returned non-JSON response: ' + text.substring(0, 100));
+      }
 
       if (response.ok) {
         setStatus({ type: 'success', msg: data.message || 'Message beamed successfully!' });
         setFormState({ name: "", email: "", message: "" });
       } else {
-        throw new Error(data.error || 'Transmission failed');
+        throw new Error(data.error || `Transmission failed (Status: ${response.status})`);
       }
     } catch (error) {
       setStatus({ type: 'error', msg: error instanceof Error ? error.message : 'System failure' });
